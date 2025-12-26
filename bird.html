@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flappy Face Game</title>
+
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: #70c5ce;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  canvas {
+    background: brown;
+    border: 4px solid #000;
+  }
+
+  #restartBtn {
+    margin-top: 10px;
+    padding: 12px 24px;
+    font-size: 18px;
+    border: none;
+    background: #ff5252;
+    color: white;
+    border-radius: 8px;
+    cursor: pointer;
+    display: none;
+  }
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+<button id="restartBtn">Restart</button>
+
+<!-- AUDIO -->
+<audio id="bgMusic" src="https://djbaap.com.se/wp-content/uploads/mp3s/Fa9La-Dhurandhar-Arabic-Akshaye-Khanna-DjBaap.mp3" loop autoplay></audio>
+<audio id="gameOverSound" src="https://www.myinstants.com/media/sounds/family-dekhte-hain-nahi-to.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const restartBtn = document.getElementById("restartBtn");
+
+const bgMusic = document.getElementById("bgMusic");
+const gameOverSound = document.getElementById("gameOverSound");
+
+/* CANVAS SIZE */
+canvas.width = 400;
+canvas.height = 600;
+
+/* FACE IMAGE (REPLACE THIS URL WITH YOUR PHOTO) */
+const faceImg = new Image();
+faceImg.src = "image-removebg-preview.png"; // ← replace with your face
+
+/* GAME STATE */
+let gameRunning = false;
+let frame = 0;
+let score = 0;
+let pipes = [];
+
+let highScore = localStorage.getItem("highScore") || 0;
+
+/* SETTINGS */
+const PIPE_SPEED = 1.2;
+const PIPE_GAP = 180;
+const PIPE_INTERVAL = 180;
+
+/* PLAYER */
+const bird = {
+  x: 80,
+  y: 200,
+  size: 50,
+  gravity: 0.25,
+  lift: -6,
+  velocity: 0
+};
+
+/* START GAME */
+function startGame() {
+  gameRunning = true;
+  frame = 0;
+  score = 0;
+  pipes = [];
+  bird.y = 200;
+  bird.velocity = 0;
+
+  bgMusic.currentTime = 0;
+  bgMusic.play();
+
+  restartBtn.style.display = "none";
+  gameLoop();
+}
+
+/* CONTROLS */
+function flap() {
+  if (!gameRunning) return;
+  bird.velocity = bird.lift;
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === " " || e.key === "ArrowUp") flap();
+});
+
+canvas.addEventListener("touchstart", e => {
+  e.preventDefault();
+  flap();
+});
+
+/* DRAW FACE WITH ROTATION */
+function drawFace() {
+  ctx.drawImage(
+    faceImg,
+    bird.x,
+    bird.y,
+    bird.size,
+    bird.size
+  );
+}
+
+
+/* GAME LOOP */
+function gameLoop() {
+  if (!gameRunning) return;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  bird.velocity += bird.gravity;
+  bird.y += bird.velocity;
+
+  drawFace();
+
+  if (frame % PIPE_INTERVAL === 0) {
+    let top = Math.random() * 180 + 80;
+    pipes.push({ x: canvas.width, top, scored: false });
+  }
+
+  pipes.forEach(pipe => {
+    pipe.x -= PIPE_SPEED;
+
+    ctx.fillStyle = "green";
+    ctx.fillRect(pipe.x, 0, 60, pipe.top);
+    ctx.fillRect(pipe.x, pipe.top + PIPE_GAP, 60, canvas.height);
+
+    if (!pipe.scored && pipe.x + 60 < bird.x) {
+      score++;
+      pipe.scored = true;
+    }
+
+    if (
+      bird.x < pipe.x + 60 &&
+      bird.x + bird.size > pipe.x &&
+      (bird.y < pipe.top ||
+       bird.y + bird.size > pipe.top + PIPE_GAP)
+    ) endGame();
+  });
+
+  pipes = pipes.filter(p => p.x > -60);
+
+  if (bird.y < 0 || bird.y + bird.size > canvas.height) endGame();
+
+  ctx.fillStyle = "#000";
+  ctx.font = "22px Arial";
+  ctx.fillText("Score: " + score, 15, 30);
+  ctx.fillText("High: " + highScore, 270, 30);
+
+  frame++;
+  requestAnimationFrame(gameLoop);
+}
+
+/* GAME OVER */
+function endGame() {
+  if (!gameRunning) return;
+
+  gameRunning = false;
+
+  bgMusic.pause();
+  bgMusic.currentTime = 0;
+
+  gameOverSound.currentTime = 0;
+  gameOverSound.play();
+
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem("highScore", highScore);
+  }
+
+  ctx.fillStyle = "red";
+  ctx.font = "38px Arial";
+  ctx.fillText("GAME OVER", 70, 300);
+
+  restartBtn.style.display = "block";
+}
+
+/* RESTART */
+restartBtn.addEventListener("click", startGame);
+
+/* AUTO START */
+startGame();
+</script>
+
+</body>
+</html>
